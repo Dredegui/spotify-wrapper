@@ -55,10 +55,27 @@ public partial class MainWindow : Window
         _collapseTimer.Start();
     }
 
+    private void LayoutRoot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isExpanded)
+        {
+            return;
+        }
+
+        if (HoverRegion.IsMouseOver || TopBar.IsMouseOver || PlayerPanel.IsMouseOver)
+        {
+            _collapseTimer.Stop();
+        }
+        else if (!_collapseTimer.IsEnabled)
+        {
+            _collapseTimer.Start();
+        }
+    }
+
     private void CollapseTimer_Tick(object? sender, EventArgs e)
     {
         _collapseTimer.Stop();
-        if (!IsMouseOver && _isExpanded)
+        if (!HoverRegion.IsMouseOver && !TopBar.IsMouseOver && !PlayerPanel.IsMouseOver && _isExpanded)
         {
             Collapse();
         }
@@ -68,6 +85,13 @@ public partial class MainWindow : Window
     {
         _isExpanded = true;
         AnimateHeight(ExpandedHeight);
+
+        TopBar.BeginAnimation(OpacityProperty, new DoubleAnimation
+        {
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(150),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        });
 
         PlayerPanel.BeginAnimation(OpacityProperty, new DoubleAnimation
         {
@@ -88,6 +112,12 @@ public partial class MainWindow : Window
     private void Collapse()
     {
         _isExpanded = false;
+        TopBar.BeginAnimation(OpacityProperty, new DoubleAnimation
+        {
+            To = 1,
+            Duration = TimeSpan.FromMilliseconds(150),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        });
         PlayerPanel.BeginAnimation(OpacityProperty, new DoubleAnimation
         {
             To = 0,
