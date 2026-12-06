@@ -1,4 +1,5 @@
 using System.Windows;
+using System.ComponentModel;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
@@ -6,8 +7,8 @@ namespace SpotifyWrapper;
 
 public partial class MainWindow : Window
 {
-    private const double CollapsedHeight = 8;
-    private const double ExpandedHeight = 166;
+    private const double CollapsedHeight = 28;
+    private const double ExpandedHeight = 132;
     private readonly DispatcherTimer _collapseTimer;
     private bool _isExpanded;
 
@@ -26,10 +27,16 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        if (DesignerProperties.GetIsInDesignMode(this))
+        {
+            return;
+        }
+
         Width = SystemParameters.PrimaryScreenWidth;
         Left = 0;
         Top = 0;
-        PlayerPanel.Width = Math.Min(560, Math.Max(320, Width - 32));
+        TopBar.Width = Math.Min(520, Width * 0.32);
+        PlayerPanel.Width = Math.Min(500, Math.Max(320, Width - 32));
         Height = CollapsedHeight;
     }
 
