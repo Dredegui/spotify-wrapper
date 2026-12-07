@@ -10,6 +10,9 @@ public partial class MainWindow : Window
     private const double CollapsedHeight = 28;
     private const double ExpandedHeight = 132;
     private readonly DispatcherTimer _collapseTimer;
+    private readonly DispatcherTimer _progressTimer;
+    private readonly WindowsMediaSessionService _mediaService = new();
+    private MediaSessionSnapshot _snapshot = new("Nothing is playing", "Start playback in a media app", false, TimeSpan.Zero, TimeSpan.Zero, false);
     private bool _isExpanded;
 
     public MainWindow()
@@ -22,10 +25,15 @@ public partial class MainWindow : Window
         };
         _collapseTimer.Tick += CollapseTimer_Tick;
 
+        _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _progressTimer.Tick += async (_, _) => await _mediaService.RefreshAsync();
+        _mediaService.SnapshotChanged += MediaService_SnapshotChanged;
+
         Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
     }
 
-    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         if (DesignerProperties.GetIsInDesignMode(this))
         {
@@ -38,6 +46,68 @@ public partial class MainWindow : Window
         TopBar.Width = Math.Min(520, Width * 0.32);
         PlayerPanel.Width = Math.Min(500, Math.Max(320, Width - 32));
         Height = CollapsedHeight;
+        try
+        {
+            await _mediaService.InitializeAsync();
+            _progressTimer.Start();
+        }
+        catch
+        {
+            TrackTitle.Text = "Windows media controls unavailable";
+            TrackArtist.Text = "This Windows version could not provide a media session";
+        }
+    }
+
+    private void MediaService_SnapshotChanged(MediaSessionSnapshot snapshot)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            _snapshot = snapshot;
+            TrackTitle.Text = snapshot.Title;
+            TrackArtist.Text = snapshot.Artist;
+            PlayPauseIcon.Data = snapshot.IsPlaying
+                ? System.Windows.Media.Geometry.Parse("M6,5 L10,5 L10,19 L6,19 Z M14,5 L18,5 L18,19 L14,19 Z")
+                : System.Windows.Media.Geometry.Parse("M8,5 L20,12 L8,19 Z");
+            PlayPauseButton.ToolTip = snapshot.IsPlaying ? "Pause" : "Play";
+            PreviousButtonEnabled = snapshot.HasSession;
+            PlayPauseButton.IsEnabled = snapshot.HasSession;
+            NextButtonEnabled = snapshot.HasSession;
+            UpdateProgress();
+        });
+    }
+
+    private void UpdateProgress()
+    {
+        var ratio = _snapshot.Duration > TimeSpan.Zero
+            ? Math.Clamp(_snapshot.Position.TotalSeconds / _snapshot.Duration.TotalSeconds, 0, 1)
+            : 0;
+        ProgressFill.Width = ProgressTrack.ActualWidth * ratio;
+    }
+
+    private bool PreviousButtonEnabled
+    {
+        set { if (PreviousButton is not null) PreviousButton.IsEnabled = value; }
+    }
+
+    private bool NextButtonEnabled
+    {
+        set { if (NextButton is not null) NextButton.IsEnabled = value; }
+    }
+
+    private async void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        _progressTimer.Stop();
+        await _mediaService.DisposeAsync();
+    }
+
+    private async void PlayPause_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.TogglePlaybackAsync);
+    private async void Previous_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.PreviousAsync);
+    private async void Next_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.NextAsync);
+
+    private static async Task RunMediaCommandAsync(Func<Task> command)
+    {
+        try { await command(); }
+        catch { /* The active media session may close between a click and the command. */ }
     }
 
     private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)

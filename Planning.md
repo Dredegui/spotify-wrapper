@@ -8,23 +8,24 @@ A small Windows desktop overlay with a floating green bar that expands on hover 
 
 - [x] WPF project and always-on-top, hover-expandable overlay shell.
 - [x] Compact player layout and floating rounded bar.
-- [x] Visual placeholders for track details, progress, playlist toggle, and transport controls.
-- [ ] Media controls are not connected yet. The playlist button and playback controls are still visual placeholders.
+- [x] Compact player layout with track details, progress, and transport controls; playlist selection remains a placeholder.
+- [x] Windows media-session metadata and transport controls are connected. Playlist selection remains a placeholder for the Spotify API step.
 
 ## Remaining steps
 
 ### 1. Connect Windows media sessions
 
-- Add a media-session service around `GlobalSystemMediaTransportControlsSessionManager`.
-- Find the active session and read its title, artist, album/artwork, playback state, and timeline.
-- Refresh the player when the active session or its metadata changes.
-- Handle no session and session changes without leaving stale track information on screen.
+- [x] Add a media-session service around `GlobalSystemMediaTransportControlsSessionManager`.
+- [x] Read the current session's title, artist, playback state, and timeline.
+- [x] Refresh on session, metadata, playback, and timeline changes; show a clean no-session state.
+- [ ] Read album artwork and add a fallback (polish step).
 
 ### 2. Make the transport controls work
 
-- Connect play/pause, previous, and next buttons to the selected Windows media session.
-- Reflect the current playback state in the play/pause button.
-- Update the progress display from the session timeline and keep it current during playback.
+- [x] Connect play/pause, previous, and next to the current Windows media session.
+- [x] Reflect playback state in the play/pause button.
+- [x] Keep the progress display current during playback.
+
 
 ### 3. Try the Windows media-session version
 

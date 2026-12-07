@@ -7,12 +7,13 @@ A small Windows desktop overlay prototype built with WPF. A thin green bar sits 
 - **Top-edge bar:** A 6-pixel Spotify-green strip stays visible along the top of the primary display. The transparent, borderless, always-on-top window starts at 8 pixels tall and spans the screen width.
 - **Hover to reveal:** Moving the pointer into the bar expands the window to 166 pixels tall. A dark player card slides and fades into view, centered at the top of the display. Its width is capped at 560 pixels and adapts to narrower screens.
 - **Auto-hide:** When the pointer leaves the window, a 220 ms timer starts. If the pointer is still outside when it fires, the card fades out and the window collapses to the 8-pixel strip. Re-entering before the timer fires cancels the collapse, so the controls stay open while you use them.
-- **Player preview:** The card shows placeholder track text, a progress line, previous/play-next buttons, and a playlist selector. These controls are visual previews only; they are not connected to Spotify or Windows media sessions yet.
+- **Windows media controls:** The card reads the active Windows media session's title, artist, playback state, and timeline. Previous, play/pause, and next control that session. No Spotify API or sign-in is used.
+- **Playlist selector:** The disabled selector is reserved for Spotify playlist selection, which will be added in a later step.
 - **Exit menu:** Right-click the bar or panel and choose **Exit Spotify Wrapper** to close the app.
 
 ## Current state
 
-This first step is the visual shell only. The transport buttons and playlist selector are intentionally previews; they do not control Spotify yet. The next implementation step is to connect the panel to Windows media sessions.
+The overlay controls the current Windows media session exposed by Windows. Apps that do not publish a media session cannot be controlled here. Spotify playlist selection is not implemented yet.
 
 ## Run it
 
