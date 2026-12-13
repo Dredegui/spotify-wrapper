@@ -49,8 +49,9 @@ public partial class MainWindow : Window
         Width = SystemParameters.PrimaryScreenWidth;
         Left = 0;
         Top = 0;
-        TopBar.Width = Math.Min(520, Width * 0.32);
-        PlayerPanel.Width = Math.Min(500, Math.Max(320, Width - 32));
+        // Magic number I know... I just like how it looks (its also for me fuck off)
+        TopBar.Width = 400; // Alternative: Math.Min(520, Width * 0.32);
+        PlayerPanel.Width = 350; 
         Height = CollapsedHeight;
         try
         {

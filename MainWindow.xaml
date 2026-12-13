@@ -31,11 +31,16 @@
           Background="Transparent"
           ClipToBounds="True"
           MouseMove="LayoutRoot_MouseMove">
+        <Grid.RowDefinitions>
+            <RowDefinition/>
+            <RowDefinition Height="7*"/>
+        </Grid.RowDefinitions>
         <Border x:Name="HoverRegion"
                 Height="22"
+                Width="400"
                 VerticalAlignment="Top"
                 Background="#01000000"
-                MouseEnter="Window_MouseEnter" />
+                MouseEnter="Window_MouseEnter" Grid.RowSpan="2" />
 
         <Border x:Name="TopBar"
                 Width="360"
@@ -45,26 +50,26 @@
                 VerticalAlignment="Top"
                 Background="#1ED760"
                 CornerRadius="3"
-                MouseEnter="Window_MouseEnter" />
+                MouseEnter="Window_MouseEnter" Grid.RowSpan="2" />
 
         <Border x:Name="PlayerPanel"
-                Width="500"
-                Height="96"
-                Margin="0,22,0,0"
+                Width="350"
+                Height="70"
+                Margin="0,5,0,0"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Background="#151816"
                 BorderBrush="#303832"
                 BorderThickness="1"
-                CornerRadius="18"
+                CornerRadius="14"
                 Opacity="0"
                 RenderTransformOrigin="0.5,0"
-                MouseEnter="Window_MouseEnter">
+                MouseEnter="Window_MouseEnter" Grid.Row="1">
             <Border.RenderTransform>
                 <TranslateTransform Y="-10" />
             </Border.RenderTransform>
 
-            <Grid Margin="14,12">
+            <Grid Margin="10,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="48" />
@@ -173,15 +178,15 @@
                         </Border>
                     </Popup>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,12,0">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
                         <TextBlock x:Name="TrackTitle" Text="Nothing is playing"
-                                   FontSize="11"
+                                   FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="#F3F7F3"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="TrackArtist" Text="Start playback in a media app"
                                    Margin="0,2,0,0"
-                                   FontSize="9"
+                                   FontSize="10"
                                    Foreground="#9BA69D"
                                    TextTrimming="CharacterEllipsis" />
                         <Border x:Name="ProgressTrack" Height="3" Margin="0,7,0,0" CornerRadius="2" Background="#344039" ClipToBounds="True">
@@ -189,7 +194,7 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Button x:Name="PreviousButton" Style="{StaticResource TransportButton}" ToolTip="Previous track" Click="Previous_Click">
                             <Path Data="M6,5 L6,19 M19,5 L9,12 L19,19 Z"
                                   Width="20" Height="20"
