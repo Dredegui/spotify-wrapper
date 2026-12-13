@@ -359,12 +359,6 @@ public partial class MainWindow : Window
             BeginTime = TimeSpan.FromMilliseconds(35),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         });
-        PlayerPanel.RenderTransform.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new DoubleAnimation(-10, 0, TimeSpan.FromMilliseconds(180))
-            {
-                BeginTime = TimeSpan.FromMilliseconds(35),
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-            });
     }
 
     private void Collapse()
