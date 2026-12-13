@@ -14,6 +14,7 @@ using System.Net.Http.Json;
 namespace SpotifyWrapper;
 
 internal sealed record SpotifyPlaylist(string Name, string Uri, string? ImageUrl, int? ItemCount);
+internal sealed record SpotifyPlaylistArtwork(string Name, string Uri, string? ImageUrl);
 
 internal sealed class SpotifyPlaylistService
 {
@@ -31,6 +32,9 @@ internal sealed class SpotifyPlaylistService
     private readonly SpotifyTokenStore _tokenStore = new();
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
     private TokenSet? _tokens;
+    private string? _cachedArtworkContextUri;
+    private SpotifyPlaylistArtwork? _cachedArtwork;
+    private DateTimeOffset _cachedArtworkExpiresAtUtc;
 
     public void Initialize() => _tokens = _tokenStore.Load();
 
@@ -110,6 +114,45 @@ internal sealed class SpotifyPlaylistService
         }
 
         return playlists;
+    }
+
+    public async Task<SpotifyPlaylistArtwork?> GetCurrentPlaylistArtworkAsync(CancellationToken cancellationToken)
+    {
+        using var playbackResponse = await SendAuthorizedAsync(
+            token => CreateRequest(HttpMethod.Get, ApiRoot + "me/player", token), cancellationToken);
+        if (playbackResponse.StatusCode == HttpStatusCode.NoContent)
+            return null;
+
+        await EnsureSuccessAsync(playbackResponse, cancellationToken);
+        var playback = await playbackResponse.Content.ReadFromJsonAsync<PlaybackStateResponse>(JsonOptions, cancellationToken);
+        var context = playback?.Context;
+        if (context is null || !string.Equals(context.Type, "playlist", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(context.Uri))
+            return null;
+
+        if (string.Equals(context.Uri, _cachedArtworkContextUri, StringComparison.Ordinal) &&
+            DateTimeOffset.UtcNow < _cachedArtworkExpiresAtUtc)
+            return _cachedArtwork;
+
+        var uriParts = context.Uri.Split(':');
+        if (uriParts.Length != 3 || !string.Equals(uriParts[0], "spotify", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(uriParts[1], "playlist", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var playlistId = Uri.EscapeDataString(uriParts[2]);
+        using var playlistResponse = await SendAuthorizedAsync(
+            token => CreateRequest(HttpMethod.Get, ApiRoot + $"playlists/{playlistId}", token), cancellationToken);
+        await EnsureSuccessAsync(playlistResponse, cancellationToken);
+        var playlist = await playlistResponse.Content.ReadFromJsonAsync<PlaylistArtworkResponse>(JsonOptions, cancellationToken);
+        var imageUrl = playlist?.Images?.FirstOrDefault()?.Url;
+
+        _cachedArtworkContextUri = context.Uri;
+        _cachedArtwork = string.IsNullOrWhiteSpace(playlist?.Name)
+            ? null
+            : new SpotifyPlaylistArtwork(playlist.Name, context.Uri, imageUrl);
+        // Spotify's playlist image URLs are temporary; refresh the cached URL periodically.
+        _cachedArtworkExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(6);
+        return _cachedArtwork;
     }
 
     public async Task PlayPlaylistAsync(string playlistUri, CancellationToken cancellationToken)
@@ -336,6 +379,23 @@ internal sealed class SpotifyPlaylistService
         [JsonPropertyName("uri")] public string? Uri { get; set; }
         [JsonPropertyName("images")] public List<PlaylistImage>? Images { get; set; }
         [JsonPropertyName("items")] public PlaylistItemCount? Items { get; set; }
+    }
+
+    private sealed class PlaybackStateResponse
+    {
+        [JsonPropertyName("context")] public PlaybackContext? Context { get; set; }
+    }
+
+    private sealed class PlaybackContext
+    {
+        [JsonPropertyName("type")] public string? Type { get; set; }
+        [JsonPropertyName("uri")] public string? Uri { get; set; }
+    }
+
+    private sealed class PlaylistArtworkResponse
+    {
+        [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("images")] public List<PlaylistImage>? Images { get; set; }
     }
 
     private sealed class PlaylistImage

@@ -13,12 +13,14 @@ public partial class MainWindow : Window
     private const double ExpandedHeight = 132;
     private readonly DispatcherTimer _collapseTimer;
     private readonly DispatcherTimer _progressTimer;
+    private readonly DispatcherTimer _playlistArtworkTimer;
     private readonly WindowsMediaSessionService _mediaService = new();
     private readonly SpotifyPlaylistService _spotifyService = new();
     private readonly ObservableCollection<SpotifyPlaylist> _playlists = [];
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private MediaSessionSnapshot _snapshot = new("Nothing is playing", "Start playback in a media app", false, TimeSpan.Zero, TimeSpan.Zero, false);
     private bool _isExpanded;
+    private bool _isRefreshingPlaylistArtwork;
 
     public MainWindow()
     {
@@ -32,6 +34,8 @@ public partial class MainWindow : Window
 
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _progressTimer.Tick += async (_, _) => await _mediaService.RefreshAsync();
+        _playlistArtworkTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _playlistArtworkTimer.Tick += async (_, _) => await RefreshCurrentPlaylistArtworkAsync();
         _mediaService.SnapshotChanged += MediaService_SnapshotChanged;
         PlaylistList.ItemsSource = _playlists;
 
@@ -56,6 +60,7 @@ public partial class MainWindow : Window
         try
         {
             _spotifyService.Initialize();
+            _ = StartPlaylistArtworkPollingIfAuthorizedAsync();
         }
         catch
         {
@@ -114,6 +119,7 @@ public partial class MainWindow : Window
     {
         _lifetimeCancellation.Cancel();
         _progressTimer.Stop();
+        _playlistArtworkTimer.Stop();
         await _mediaService.DisposeAsync();
     }
 
@@ -134,6 +140,8 @@ public partial class MainWindow : Window
                 await _spotifyService.AuthorizeAsync(cancellationToken);
             }
 
+            _playlistArtworkTimer.Start();
+            await RefreshCurrentPlaylistArtworkAsync();
             var playlists = await LoadPlaylistsWithReauthorizationAsync(cancellationToken);
             _playlists.Clear();
             foreach (var playlist in playlists)
@@ -174,23 +182,11 @@ public partial class MainWindow : Window
             {
                 PlaylistStatusText.Text = "Spotify sign-in expired. Waiting for you to sign in again…";
                 await _spotifyService.AuthorizeAsync(_lifetimeCancellation.Token);
+                _playlistArtworkTimer.Start();
                 await _spotifyService.PlayPlaylistAsync(playlist.Uri, _lifetimeCancellation.Token);
             }
 
-            if (!string.IsNullOrWhiteSpace(playlist.ImageUrl) && Uri.TryCreate(playlist.ImageUrl, UriKind.Absolute, out var imageUri))
-            {
-                SelectedPlaylistImage.Source = new BitmapImage(imageUri);
-                SelectedPlaylistImage.Visibility = Visibility.Visible;
-                PlaylistGlyph.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                SelectedPlaylistImage.Source = null;
-                SelectedPlaylistImage.Visibility = Visibility.Collapsed;
-                PlaylistGlyph.Visibility = Visibility.Visible;
-            }
-
-            PlaylistButton.ToolTip = $"Playlist: {playlist.Name}";
+            SetPlaylistButtonArtwork(playlist.Name, playlist.ImageUrl);
             PlaylistPopup.IsOpen = false;
         }
         catch (OperationCanceledException)
@@ -226,6 +222,68 @@ public partial class MainWindow : Window
             PlaylistStatusText.Text = "Spotify sign-in expired. Waiting for you to sign in again…";
             await _spotifyService.AuthorizeAsync(cancellationToken);
             return await _spotifyService.GetPlaylistsAsync(cancellationToken);
+        }
+    }
+
+    private async Task StartPlaylistArtworkPollingIfAuthorizedAsync()
+    {
+        try
+        {
+            if (!await _spotifyService.IsAuthorizedAsync(_lifetimeCancellation.Token)) return;
+            _playlistArtworkTimer.Start();
+            await RefreshCurrentPlaylistArtworkAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            // Keep the fallback glyph if Spotify is offline or playback state is unavailable.
+        }
+    }
+
+    private async Task RefreshCurrentPlaylistArtworkAsync()
+    {
+        if (_isRefreshingPlaylistArtwork || _lifetimeCancellation.IsCancellationRequested) return;
+        _isRefreshingPlaylistArtwork = true;
+        try
+        {
+            var artwork = await _spotifyService.GetCurrentPlaylistArtworkAsync(_lifetimeCancellation.Token);
+            SetPlaylistButtonArtwork(artwork?.Name, artwork?.ImageUrl);
+        }
+        catch (SpotifyAuthorizationRequiredException)
+        {
+            _playlistArtworkTimer.Stop();
+            SetPlaylistButtonArtwork(null, null);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            // Keep the last known artwork during temporary API or network failures.
+        }
+        finally
+        {
+            _isRefreshingPlaylistArtwork = false;
+        }
+    }
+
+    private void SetPlaylistButtonArtwork(string? playlistName, string? imageUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(imageUrl) &&
+            Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) &&
+            imageUri.Scheme == Uri.UriSchemeHttps)
+        {
+            SelectedPlaylistImage.Source = new BitmapImage(imageUri);
+            SelectedPlaylistImage.Visibility = Visibility.Visible;
+            PlaylistGlyph.Visibility = Visibility.Collapsed;
+            PlaylistButton.ToolTip = string.IsNullOrWhiteSpace(playlistName)
+                ? "Current Spotify playlist"
+                : $"Current playlist: {playlistName}";
+        }
+        else
+        {
+            SelectedPlaylistImage.Source = null;
+            SelectedPlaylistImage.Visibility = Visibility.Collapsed;
+            PlaylistGlyph.Visibility = Visibility.Visible;
+            PlaylistButton.ToolTip = "Sign in and choose a Spotify playlist";
         }
     }
 

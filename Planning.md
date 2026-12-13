@@ -10,6 +10,7 @@ A small Windows desktop overlay with a floating green bar that expands on hover 
 - [x] Compact player layout and floating rounded bar.
 - [x] Windows media-session metadata and transport controls are connected.
 - [x] Spotify playlist sign-in, listing, selection, and playback are implemented.
+- [x] The selector button follows the active Spotify playlist artwork when the current playback context is a playlist.
 
 ## Remaining steps
 

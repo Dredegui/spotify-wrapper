@@ -8,7 +8,7 @@ A small Windows desktop overlay prototype built with WPF. A thin green bar sits 
 - **Hover to reveal:** Moving the pointer into the bar expands the window to 166 pixels tall. A dark player card slides and fades into view, centered at the top of the display. Its width is capped at 560 pixels and adapts to narrower screens.
 - **Auto-hide:** When the pointer leaves the window, a 220 ms timer starts. If the pointer is still outside when it fires, the card fades out and the window collapses to the 8-pixel strip. Re-entering before the timer fires cancels the collapse, so the controls stay open while you use them.
 - **Windows media controls:** The card reads the active Windows media session's title, artist, playback state, and timeline. Previous, play/pause, and next control that session. No Spotify API or sign-in is used.
-- **Spotify playlist selector:** The playlist button signs in through Spotify in the browser, loads your playlists, and starts the chosen playlist on your active Spotify device.
+- **Spotify playlist selector:** The playlist button signs in through Spotify in the browser, loads your playlists, and starts the chosen playlist on your active Spotify device. Its artwork follows the active Spotify playlist when available, including playlists started outside the wrapper.
 - **Exit menu:** Right-click the bar or panel and choose **Exit Spotify Wrapper** to close the app.
 
 ## Current state
