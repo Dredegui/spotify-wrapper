@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Resources\wrapper.ico</ApplicationIcon>
+    <SelfContained>true</SelfContained>
+    <UseAppHost>true</UseAppHost>
+    <PublishDir>$(MSBuildProjectDirectory)\publish\$(RuntimeIdentifier)\</PublishDir>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
