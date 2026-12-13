@@ -73,13 +73,15 @@
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0"
+                            x:Name="PlaylistButton"
                             Width="42"
                             Height="42"
                             Style="{StaticResource PlaylistButton}"
                             VerticalAlignment="Center"
-                            ToolTip="Playlist selection will be available after Spotify sign-in" Margin="3,0,3,0" IsEnabled="False">
+                            ToolTip="Sign in and choose a Spotify playlist" Margin="3,0,3,0" Click="PlaylistButton_Click">
                         <Grid>
-                            <TextBlock Text="♫"
+                            <Image x:Name="SelectedPlaylistImage" Visibility="Collapsed" Stretch="UniformToFill" />
+                            <TextBlock x:Name="PlaylistGlyph" Text="♫"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        FontSize="21"
@@ -93,6 +95,83 @@
                                        Foreground="#D8E0D9" />
                         </Grid>
                     </Button>
+
+                    <Popup x:Name="PlaylistPopup"
+                           PlacementTarget="{Binding ElementName=PlaylistButton}"
+                           Placement="Bottom"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           Closed="PlaylistPopup_Closed">
+                        <Border Width="280"
+                                MaxHeight="310"
+                                Margin="0,6,0,0"
+                                Padding="10"
+                                Background="#151816"
+                                BorderBrush="#303832"
+                                BorderThickness="1"
+                                CornerRadius="12">
+                            <DockPanel LastChildFill="True">
+                                <TextBlock x:Name="PlaylistStatusText"
+                                           DockPanel.Dock="Top"
+                                           Margin="2,0,2,8"
+                                           Text="Sign in to load your Spotify playlists."
+                                           Foreground="#9BA69D"
+                                           FontSize="10"
+                                           TextWrapping="Wrap" />
+                                <ListBox x:Name="PlaylistList"
+                                         SelectionChanged="PlaylistList_SelectionChanged"
+                                         Background="#151816"
+                                         Foreground="#F3F7F3"
+                                         BorderThickness="0"
+                                         MaxHeight="270"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="5" />
+                                            <Setter Property="Background" Value="#151816" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#26352A" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#304735" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="34" Height="34" CornerRadius="4" Background="#26352A" ClipToBounds="True">
+                                                    <Image Source="{Binding ImageUrl}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1"
+                                                           Margin="9,0,2,0"
+                                                           VerticalAlignment="Center"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           FontSize="11" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Popup>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,12,0">
                         <TextBlock x:Name="TrackTitle" Text="Nothing is playing"

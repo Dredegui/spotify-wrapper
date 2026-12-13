@@ -1,5 +1,7 @@
 using System.Windows;
 using System.ComponentModel;
+using System.Collections.ObjectModel;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
@@ -12,6 +14,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _collapseTimer;
     private readonly DispatcherTimer _progressTimer;
     private readonly WindowsMediaSessionService _mediaService = new();
+    private readonly SpotifyPlaylistService _spotifyService = new();
+    private readonly ObservableCollection<SpotifyPlaylist> _playlists = [];
+    private readonly CancellationTokenSource _lifetimeCancellation = new();
     private MediaSessionSnapshot _snapshot = new("Nothing is playing", "Start playback in a media app", false, TimeSpan.Zero, TimeSpan.Zero, false);
     private bool _isExpanded;
 
@@ -28,6 +33,7 @@ public partial class MainWindow : Window
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _progressTimer.Tick += async (_, _) => await _mediaService.RefreshAsync();
         _mediaService.SnapshotChanged += MediaService_SnapshotChanged;
+        PlaylistList.ItemsSource = _playlists;
 
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
@@ -46,6 +52,15 @@ public partial class MainWindow : Window
         TopBar.Width = Math.Min(520, Width * 0.32);
         PlayerPanel.Width = Math.Min(500, Math.Max(320, Width - 32));
         Height = CollapsedHeight;
+        try
+        {
+            _spotifyService.Initialize();
+        }
+        catch
+        {
+            PlaylistStatusText.Text = "Saved Spotify sign-in could not be read. Sign in again to reconnect.";
+        }
+
         try
         {
             await _mediaService.InitializeAsync();
@@ -96,6 +111,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _lifetimeCancellation.Cancel();
         _progressTimer.Stop();
         await _mediaService.DisposeAsync();
     }
@@ -103,6 +119,114 @@ public partial class MainWindow : Window
     private async void PlayPause_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.TogglePlaybackAsync);
     private async void Previous_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.PreviousAsync);
     private async void Next_Click(object sender, RoutedEventArgs e) => await RunMediaCommandAsync(_mediaService.NextAsync);
+
+    private async void PlaylistButton_Click(object sender, RoutedEventArgs e)
+    {
+        var cancellationToken = _lifetimeCancellation.Token;
+        PlaylistPopup.IsOpen = true;
+        PlaylistButton.IsEnabled = false;
+        try
+        {
+            if (!await _spotifyService.IsAuthorizedAsync(cancellationToken))
+            {
+                PlaylistStatusText.Text = "Waiting for Spotify sign-in in your browser…";
+                await _spotifyService.AuthorizeAsync(cancellationToken);
+            }
+
+            var playlists = await LoadPlaylistsWithReauthorizationAsync(cancellationToken);
+            _playlists.Clear();
+            foreach (var playlist in playlists)
+                _playlists.Add(playlist);
+
+            PlaylistStatusText.Text = playlists.Count == 0
+                ? "No playlists were found for this Spotify account."
+                : "Choose a playlist to start it on your active Spotify device.";
+        }
+        catch (OperationCanceledException)
+        {
+            PlaylistStatusText.Text = "Spotify sign-in was cancelled.";
+            PlaylistPopup.IsOpen = true;
+        }
+        catch (Exception exception)
+        {
+            PlaylistStatusText.Text = exception.Message;
+            PlaylistPopup.IsOpen = true;
+        }
+        finally
+        {
+            PlaylistButton.IsEnabled = true;
+        }
+    }
+
+    private async void PlaylistList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PlaylistList.SelectedItem is not SpotifyPlaylist playlist) return;
+
+        PlaylistStatusText.Text = $"Starting {playlist.Name}…";
+        try
+        {
+            try
+            {
+                await _spotifyService.PlayPlaylistAsync(playlist.Uri, _lifetimeCancellation.Token);
+            }
+            catch (SpotifyAuthorizationRequiredException)
+            {
+                PlaylistStatusText.Text = "Spotify sign-in expired. Waiting for you to sign in again…";
+                await _spotifyService.AuthorizeAsync(_lifetimeCancellation.Token);
+                await _spotifyService.PlayPlaylistAsync(playlist.Uri, _lifetimeCancellation.Token);
+            }
+
+            if (!string.IsNullOrWhiteSpace(playlist.ImageUrl) && Uri.TryCreate(playlist.ImageUrl, UriKind.Absolute, out var imageUri))
+            {
+                SelectedPlaylistImage.Source = new BitmapImage(imageUri);
+                SelectedPlaylistImage.Visibility = Visibility.Visible;
+                PlaylistGlyph.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                SelectedPlaylistImage.Source = null;
+                SelectedPlaylistImage.Visibility = Visibility.Collapsed;
+                PlaylistGlyph.Visibility = Visibility.Visible;
+            }
+
+            PlaylistButton.ToolTip = $"Playlist: {playlist.Name}";
+            PlaylistPopup.IsOpen = false;
+        }
+        catch (OperationCanceledException)
+        {
+            PlaylistStatusText.Text = "Starting playback was cancelled.";
+        }
+        catch (Exception exception)
+        {
+            PlaylistStatusText.Text = exception.Message;
+            PlaylistPopup.IsOpen = true;
+        }
+        finally
+        {
+            PlaylistList.SelectedItem = null;
+        }
+    }
+
+    private void PlaylistPopup_Closed(object? sender, EventArgs e)
+    {
+        _collapseTimer.Stop();
+        _collapseTimer.Start();
+    }
+
+    private async Task<IReadOnlyList<SpotifyPlaylist>> LoadPlaylistsWithReauthorizationAsync(CancellationToken cancellationToken)
+    {
+        PlaylistStatusText.Text = "Loading your playlists…";
+        try
+        {
+            return await _spotifyService.GetPlaylistsAsync(cancellationToken);
+        }
+        catch (SpotifyAuthorizationRequiredException)
+        {
+            PlaylistStatusText.Text = "Spotify sign-in expired. Waiting for you to sign in again…";
+            await _spotifyService.AuthorizeAsync(cancellationToken);
+            return await _spotifyService.GetPlaylistsAsync(cancellationToken);
+        }
+    }
 
     private static async Task RunMediaCommandAsync(Func<Task> command)
     {
@@ -121,6 +245,11 @@ public partial class MainWindow : Window
 
     private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (PlaylistPopup.IsOpen)
+        {
+            _collapseTimer.Stop();
+            return;
+        }
         _collapseTimer.Stop();
         _collapseTimer.Start();
     }
@@ -145,7 +274,7 @@ public partial class MainWindow : Window
     private void CollapseTimer_Tick(object? sender, EventArgs e)
     {
         _collapseTimer.Stop();
-        if (!HoverRegion.IsMouseOver && !TopBar.IsMouseOver && !PlayerPanel.IsMouseOver && _isExpanded)
+        if (!HoverRegion.IsMouseOver && !TopBar.IsMouseOver && !PlayerPanel.IsMouseOver && !PlaylistPopup.IsOpen && _isExpanded)
         {
             Collapse();
         }

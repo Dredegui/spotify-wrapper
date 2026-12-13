@@ -8,12 +8,20 @@ A small Windows desktop overlay prototype built with WPF. A thin green bar sits 
 - **Hover to reveal:** Moving the pointer into the bar expands the window to 166 pixels tall. A dark player card slides and fades into view, centered at the top of the display. Its width is capped at 560 pixels and adapts to narrower screens.
 - **Auto-hide:** When the pointer leaves the window, a 220 ms timer starts. If the pointer is still outside when it fires, the card fades out and the window collapses to the 8-pixel strip. Re-entering before the timer fires cancels the collapse, so the controls stay open while you use them.
 - **Windows media controls:** The card reads the active Windows media session's title, artist, playback state, and timeline. Previous, play/pause, and next control that session. No Spotify API or sign-in is used.
-- **Playlist selector:** The disabled selector is reserved for Spotify playlist selection, which will be added in a later step.
+- **Spotify playlist selector:** The playlist button signs in through Spotify in the browser, loads your playlists, and starts the chosen playlist on your active Spotify device.
 - **Exit menu:** Right-click the bar or panel and choose **Exit Spotify Wrapper** to close the app.
 
 ## Current state
 
-The overlay controls the current Windows media session exposed by Windows. Apps that do not publish a media session cannot be controlled here. Spotify playlist selection is not implemented yet.
+The overlay reads now-playing details and transport state from the active Windows media session. Playlist selection uses the Spotify Web API; it requires an active Spotify playback device and a Spotify Premium account for playback.
+
+## Spotify setup and token storage
+
+- Create a Spotify Developer app and set its redirect URI to `http://127.0.0.1:8000/callback`.
+- Set its Client ID in `SpotifyConfiguration.cs`. A desktop app uses Authorization Code with PKCE and does not use a client secret.
+- The first playlist-button click opens Spotify sign-in in your browser and asks for playlist read, playback control, and active-device read access.
+- OAuth access and refresh tokens are encrypted with Windows DPAPI for the current Windows user and stored under `%LOCALAPPDATA%\SpotifyWrapper`. Tokens are never written to the project folder.
+- Spotify development-mode access requires a Premium account for the app owner; add any other test account to the app's user allowlist.
 
 ## Run it
 

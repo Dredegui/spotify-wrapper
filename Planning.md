@@ -8,8 +8,8 @@ A small Windows desktop overlay with a floating green bar that expands on hover 
 
 - [x] WPF project and always-on-top, hover-expandable overlay shell.
 - [x] Compact player layout and floating rounded bar.
-- [x] Compact player layout with track details, progress, and transport controls; playlist selection remains a placeholder.
-- [x] Windows media-session metadata and transport controls are connected. Playlist selection remains a placeholder for the Spotify API step.
+- [x] Windows media-session metadata and transport controls are connected.
+- [x] Spotify playlist sign-in, listing, selection, and playback are implemented.
 
 ## Remaining steps
 
@@ -35,11 +35,13 @@ A small Windows desktop overlay with a floating green bar that expands on hover 
 
 ### 4. Add Spotify playlist selection
 
-- Register/configure a Spotify developer app and implement desktop sign-in with OAuth Authorization Code + PKCE.
-- Request only the permissions needed to list the user's playlists and control playback.
-- Load the user's playlists into the square artwork toggle's dropdown.
-- Selecting a playlist should start it on the active Spotify device; keep Windows media-session metadata as the source for now-playing details.
-- Handle sign-in cancellation, expired authorization, no active Spotify device, and API errors.
+- [x] Configure the Spotify app and desktop sign-in with OAuth Authorization Code + PKCE.
+- [x] Request playlist read, playback control, and playback device read scopes.
+- [x] Load playlist names and artwork into the selector.
+- [x] Start a selected playlist on the active Spotify device while Windows media sessions remain the now-playing source.
+- [x] Handle sign-in cancellation, expired authorization, missing active device, and API errors.
+
+Runtime sign-in and playback still need a live check with the registered Spotify app and account.
 
 **Access constraint:** playlist listing and remote playback depend on Spotify Web API access and its current account, scope, and quota requirements. Confirm those requirements before treating playlist playback as guaranteed.
 
